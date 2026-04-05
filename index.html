@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeAnalyzer — AI-Powered Code Review</title>
+  <meta name="description" content="Write code solutions, get instant AI-powered feedback on errors, common mistakes, and optimizations. Supports Java, C++, and Python.">
+  <meta name="theme-color" content="#06060e">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/compiler.css">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════
+       API KEY MODAL (shown on first visit)
+       ═══════════════════════════════════════════ -->
+  <div class="modal-backdrop hidden" id="api-key-modal" style="display:none;">
+    <div class="modal">
+      <div class="modal__header">
+        <h2 class="modal__title">🔑 Connect to Groq</h2>
+      </div>
+      <div class="modal__body">
+        <p style="color: var(--text-secondary); margin-bottom: var(--space-lg); font-size: var(--text-sm); line-height: 1.6;">
+          CodeAnalyzer uses <strong style="color: var(--accent-400);">Groq's AI</strong> to analyze your code.
+          Enter your API key to get started. You can get one free at
+          <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>.
+        </p>
+        <div class="form-group">
+          <label class="form-group__label" for="api-key-input">Groq API Key</label>
+          <input type="password" class="input input--lg" id="api-key-input" placeholder="gsk_xxxxxxxxxxxxxxxx..." autocomplete="off">
+          <div class="form-group__hint">Your key is stored locally and never sent anywhere except Groq's API.</div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button class="btn btn--primary btn--lg" id="api-key-save">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+          Connect
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       ADD QUESTION MODAL
+       ═══════════════════════════════════════════ -->
+  <div class="modal-backdrop hidden" id="add-question-modal" style="display:none;">
+    <div class="modal">
+      <div class="modal__header">
+        <h2 class="modal__title">Add Question</h2>
+        <button class="btn btn--ghost btn--icon" id="add-question-cancel" title="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal__body">
+        <div class="form-group">
+          <label class="form-group__label" for="question-title-input">Question Title</label>
+          <input type="text" class="input" id="question-title-input" placeholder="e.g. Two Sum Problem">
+        </div>
+        <div class="form-group">
+          <label class="form-group__label" for="question-desc-input">Description (optional)</label>
+          <textarea class="input" id="question-desc-input" rows="4" placeholder="Describe the problem in detail..."></textarea>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button class="btn btn--secondary" onclick="UI.hideModal('add-question-modal')">Cancel</button>
+        <button class="btn btn--primary" id="add-question-save">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          Add Question
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       SETTINGS MODAL
+       ═══════════════════════════════════════════ -->
+  <div class="modal-backdrop hidden" id="settings-modal" style="display:none;">
+    <div class="modal">
+      <div class="modal__header">
+        <h2 class="modal__title">⚙ Settings</h2>
+        <button class="btn btn--ghost btn--icon" id="settings-cancel" title="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal__body">
+        <div class="form-group">
+          <label class="form-group__label" for="settings-api-key">Groq API Key</label>
+          <input type="password" class="input" id="settings-api-key" placeholder="gsk_xxxxxxxxxxxxxxxx...">
+        </div>
+        <div class="form-group">
+          <label class="form-group__label" for="settings-model">Analysis Model</label>
+          <select class="select" id="settings-model" style="width:100%;"></select>
+          <div class="form-group__hint">Llama 3.3 70B gives the best analysis. Live hints always use the fast 8B model.</div>
+        </div>
+      </div>
+      <div class="modal__footer">
+        <button class="btn btn--secondary" id="settings-cancel">Cancel</button>
+        <button class="btn btn--primary" id="settings-save">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       HEADER
+       ═══════════════════════════════════════════ -->
+  <header class="header" id="app-header">
+    <div class="header__logo">
+      <div class="header__logo-icon">⟨/⟩</div>
+      <span class="header__title">CodeAnalyzer</span>
+    </div>
+    <div class="header__actions">
+      <div class="api-key-display" id="api-status" style="display:none;">
+        <div class="api-key-display__dot"></div>
+        <span>API Connected</span>
+      </div>
+      <button class="btn btn--ghost btn--icon" id="settings-btn" title="Settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════
+       SIDEBAR
+       ═══════════════════════════════════════════ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar__header">
+      <span class="sidebar__title">Questions</span>
+      <button class="btn btn--primary btn--sm" id="add-question-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        Add
+      </button>
+    </div>
+    <div class="sidebar__list" id="questions-list"></div>
+  </aside>
+
+  <!-- ═══════════════════════════════════════════
+       MAIN CONTENT
+       ═══════════════════════════════════════════ -->
+  <main class="main">
+    <div class="main__content">
+
+      <!-- Welcome Screen -->
+      <div class="welcome" id="welcome-screen">
+        <div class="welcome__icon">⟨/⟩</div>
+        <h1 class="welcome__title">Welcome to CodeAnalyzer</h1>
+        <p class="welcome__subtitle">
+          Add a coding question, write your solution, and let AI analyze errors, common mistakes, and optimizations — then run it to verify.
+        </p>
+        <button class="btn btn--primary btn--lg" onclick="UI.showModal('add-question-modal')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          Add Your First Question
+        </button>
+      </div>
+
+      <!-- Question View -->
+      <div class="question-view" id="question-view" style="display:none;">
+
+        <!-- Question Header -->
+        <div class="question-view__header">
+          <div class="question-view__number" id="question-number">Question 01</div>
+          <h2 class="question-view__title" id="question-title">Question Title</h2>
+          <p class="question-view__desc" id="question-description">Question description.</p>
+        </div>
+
+        <!-- Editor Section -->
+        <div class="editor-section" id="editor-section">
+
+          <!-- Toolbar -->
+          <div class="editor-toolbar">
+            <div class="editor-toolbar__left">
+              <label style="font-size: var(--text-sm); color: var(--text-muted); font-weight:500;" for="language-select">Language:</label>
+              <select class="select" id="language-select">
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="cpp">C++</option>
+              </select>
+            </div>
+            <div class="editor-toolbar__right">
+              <button class="btn btn--secondary btn--sm" id="clear-btn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                Clear
+              </button>
+              <button class="btn btn--secondary btn--sm" id="stdin-toggle">Stdin Input</button>
+              <button class="btn btn--secondary btn--sm" id="run-btn" style="color: var(--success); border-color: rgba(34,197,94,0.25);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                Run Code
+              </button>
+              <button class="btn btn--primary" id="analyze-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                Analyze
+              </button>
+            </div>
+          </div>
+
+          <!-- Code Editor -->
+          <div class="code-editor" id="code-editor">
+            <div class="code-editor__wrapper">
+              <div class="code-editor__lines" id="line-numbers" aria-hidden="true">1
+2
+3
+4
+5
+6
+7
+8
+9
+10</div>
+              <textarea
+                class="code-editor__textarea"
+                id="code-textarea"
+                placeholder="Write your solution here..."
+                spellcheck="false"
+                autocorrect="off"
+                autocapitalize="off"
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Live Hint Bar (hidden by default) -->
+          <div class="hint-bar" id="hint-bar" style="display:none;">
+            <span class="hint-bar__icon">💬</span>
+            <span class="hint-bar__text" id="hint-text"></span>
+            <button class="hint-bar__dismiss" id="hint-dismiss" title="Dismiss">✕</button>
+          </div>
+
+          <!-- Stdin area (hidden by default) -->
+          <div id="stdin-area" style="display:none; margin-top: var(--space-sm);">
+            <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden;">
+              <div class="stdin-area">
+                <div class="stdin-area__label">Standard Input (stdin)</div>
+                <textarea class="stdin-input" id="stdin-input" rows="3" placeholder="Enter program input here (one value per line)..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Output Section (hidden by default) -->
+          <div class="output-section" id="output-section" style="display:none; margin-top: var(--space-lg);">
+            <div class="output-header">
+              <div class="output-header__title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+                Output
+              </div>
+              <div class="output-header__actions">
+                <button class="btn btn--ghost btn--sm" id="clear-output-btn">Clear</button>
+              </div>
+            </div>
+            <div class="output-panel" id="output-panel"></div>
+          </div>
+
+        </div><!-- /editor-section -->
+
+        <!-- Analysis Results -->
+        <div id="analysis-container" style="display:none; margin-top: var(--space-xl);"></div>
+
+      </div><!-- /question-view -->
+
+    </div>
+  </main>
+
+  <!-- ═══════════════════════════════════════════
+       SCRIPTS (load order matters)
+       ═══════════════════════════════════════════ -->
+  <script src="js/storage.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/hints.js"></script>
+  <script src="js/compiler.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>
